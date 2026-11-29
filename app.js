@@ -586,28 +586,28 @@ function agruparCarrinhoPorMarcaEColecao() {
 }
 
 // ---------- Envio do pedido pelo WhatsApp ----------
-// Formato definido pelo Leonardo (atualizado em 29/11/2026 pra agrupar por
-// marca também, agora que o catálogo tem Impala + Risqué):
-// 📋 Pedido Catálogo Esmaltes
-// Loja: [nome da loja]
+// Formato definido pelo Leonardo (ajustado em 29/11/2026, com a formatação
+// de negrito/citação do próprio WhatsApp — *texto* = negrito, > no início
+// da linha = bloco de citação — mesmo recurso já usado no Havaianas):
+// 📋 *Pedido Catálogo Esmaltes*
+// *Loja:* [nome da loja]
 //
-// IMPALA
-// • NOME DA COLEÇÃO
-// Cód: XXXXXX | Qtd: N | R$XX.XX
+// > *IMPALA*
+// • *NOME DA COLEÇÃO*
+// Cód: XXXXXX | Qtd: N | R$XX,XX
 //
-// TOTAL DO PEDIDO: R$XXXX.XX
+// *TOTAL DO PEDIDO:* R$XXXX,XX
 function montarTextoPedido() {
   const nomeLoja = document.getElementById("input-loja").value.trim();
-  const linhas = [`📋 Pedido ${CONFIG.nomeCatalogo}`, `Loja: ${nomeLoja || "Não informada"}`, ""];
+  const linhas = [`📋 *Pedido ${CONFIG.nomeCatalogo}*`, `*Loja:* ${nomeLoja || "Não informada"}`, ""];
 
   const gruposPorMarca = agruparCarrinhoPorMarcaEColecao();
-  const maisDeUmaMarca = gruposPorMarca.length > 1;
 
   gruposPorMarca.forEach((grupoMarca) => {
-    if (maisDeUmaMarca) linhas.push(grupoMarca.marca.toUpperCase());
+    linhas.push(`> *${grupoMarca.marca.toUpperCase()}*`);
 
     grupoMarca.colecoes.forEach(({ colecao, itens }) => {
-      linhas.push(`• ${colecao}`);
+      linhas.push(`• *${colecao}*`);
       itens.forEach(({ produto, quantidade }) => {
         const subtotal = quantidade * Number(produto.preco_unitario);
         linhas.push(`Cód: ${produto.codigo} | Qtd: ${quantidade} | ${formatarPreco(subtotal)}`);
@@ -616,7 +616,7 @@ function montarTextoPedido() {
     });
   });
 
-  linhas.push(`TOTAL DO PEDIDO: ${formatarPreco(calcularTotalCarrinho())}`);
+  linhas.push(`*TOTAL DO PEDIDO:* ${formatarPreco(calcularTotalCarrinho())}`);
   return linhas.join("\n");
 }
 
