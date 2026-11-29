@@ -67,7 +67,7 @@ module.exports = async (req, res) => {
     const slug = await resolverSlug(req);
     const nomeVendedor = await buscarNomeVendedor(slug);
 
-    const titulo = nomeVendedor ? `Catálogo Impala - ${nomeVendedor}` : "Catálogo Impala";
+    const titulo = nomeVendedor ? `Catálogo Esmaltes - ${nomeVendedor}` : "Catálogo Esmaltes";
 
     const fs = require("fs");
     const path = require("path");
@@ -85,7 +85,7 @@ module.exports = async (req, res) => {
       const path = require("path");
       const htmlBruto = fs.readFileSync(path.join(process.cwd(), "catalogo-base.html"), "utf-8");
       res.setHeader("Content-Type", "text/html; charset=utf-8");
-      res.status(200).send(htmlBruto.replaceAll("__OG_TITLE__", "Catálogo Impala"));
+      res.status(200).send(htmlBruto.replaceAll("__OG_TITLE__", "Catálogo Esmaltes"));
     } catch (erroFinal) {
       res.status(500).send("Erro ao carregar o catálogo.");
     }
