@@ -209,8 +209,9 @@ body {
 .header-texto h1 {
   margin: 0;
   font-family: "Inter", sans-serif;
-  font-size: 0.8125rem; /* 13px — menor pro "Catálogo Esmaltes" (mais longo
-    que "Impala") caber inteiro sem cortar, mesmo em celulares mais estreitos */
+  font-size: 0.90625rem; /* 14.5px — um pouco maior pra ficar mais visível
+    (pedido do Leonardo em 29/11), ainda cabendo "Catálogo Esmaltes" inteiro
+    sem cortar mesmo em celulares mais estreitos (sobra ~5px aos 360px) */
   font-weight: 800;
   letter-spacing: -0.1px;
 }
