@@ -167,6 +167,44 @@ function exportarItensDoCarrinhoAgrupados() {
   }));
 }
 
+// ---------- Mesma lista, mas agrupada por MARCA e depois por coleção ----------
+// Usada SÓ pelo "PDF do pedido" (texto) — o Gerar PDF e o Gerar Imagem (grade
+// com foto) continuam usando a função acima, numa sequência só, sem separar
+// por marca (pedido explícito do Leonardo, 29/11/2026: "fica tudo na
+// sequência"). MARCA_ORDEM vem de app.js (mesmo arquivo/escopo global).
+function exportarItensDoCarrinhoAgrupadosPorMarca() {
+  const itens = Array.from(carrinho.values()).map((it) => it.produto);
+  const porMarca = new Map(); // marca -> Map(colecao -> itens[])
+  itens.forEach((item) => {
+    const marca = item.marca || "Impala";
+    if (!porMarca.has(marca)) porMarca.set(marca, new Map());
+    const porColecao = porMarca.get(marca);
+    if (!porColecao.has(item.colecao)) porColecao.set(item.colecao, []);
+    porColecao.get(item.colecao).push(item);
+  });
+
+  const marcasOrdenadas = Array.from(porMarca.keys()).sort((a, b) => {
+    const posA = MARCA_ORDEM.indexOf(a);
+    const posB = MARCA_ORDEM.indexOf(b);
+    if (posA === -1 && posB === -1) return a.localeCompare(b, "pt-BR");
+    if (posA === -1) return 1;
+    if (posB === -1) return -1;
+    return posA - posB;
+  });
+
+  return marcasOrdenadas.map((marca) => {
+    const porColecao = porMarca.get(marca);
+    const colecoesOrdenadas = Array.from(porColecao.keys()).sort((a, b) => a.localeCompare(b, "pt-BR"));
+    return {
+      marca,
+      colecoes: colecoesOrdenadas.map((colecao) => ({
+        colecao,
+        itens: porColecao.get(colecao).sort((a, b) => a.descricao.localeCompare(b.descricao, "pt-BR")),
+      })),
+    };
+  });
+}
+
 // ---------- Carrega template + fotos (produtos e vendedor) ----------
 async function exportarCarregarRecursos(itensLista) {
   const dataUrlsPorCodigo = new Map();
@@ -677,9 +715,9 @@ async function exportarGerarPdfCarrinho() {
 // WhatsApp — pra quando o cliente não consegue usar o WhatsApp Web no
 // computador, ele ainda consegue baixar/mandar um PDF com os itens.
 function exportarPdfPedidoTexto() {
-  const grupos = exportarItensDoCarrinhoAgrupados();
+  const gruposPorMarca = exportarItensDoCarrinhoAgrupadosPorMarca();
 
-  if (grupos.length === 0) {
+  if (gruposPorMarca.length === 0) {
     alert("Seu carrinho está vazio. Adicione itens antes de gerar o PDF do pedido.");
     return;
   }
@@ -721,46 +759,62 @@ function exportarPdfPedidoTexto() {
     doc.text(`Loja: ${nomeLoja || "Não informada"}`, margemX, y);
     y += 11;
 
-    grupos.forEach((grupo) => {
-      novaPaginaSeNecessario(14);
+    // Com mais de uma marca no carrinho, mostra o nome dela como um título
+    // maior acima das coleções dela — com uma marca só (caso mais comum,
+    // hoje), fica exatamente como já era: só os títulos de coleção.
+    const maisDeUmaMarca = gruposPorMarca.length > 1;
 
-      doc.setFont("helvetica", "bolditalic");
-      doc.setFontSize(12);
-      doc.setTextColor(173, 20, 87);
-      doc.text(grupo.colecao.toUpperCase(), margemX, y);
-      y += 2.5;
-
-      doc.setDrawColor(230, 220, 228);
-      doc.setLineWidth(0.3);
-      doc.line(margemX, y, margemX + larguraUtil, y);
-      y += 6.5;
-
-      grupo.itens.forEach((item) => {
-        novaPaginaSeNecessario(9);
-
-        const quantidade = carrinho.get(item.codigo)?.quantidade || 0;
-        const subtotal = quantidade * Number(item.preco_unitario);
-
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(10);
-        doc.setTextColor(40, 40, 40);
-        const descricaoLinha = doc.splitTextToSize(item.descricao, larguraUtil * 0.56)[0];
-        doc.text(descricaoLinha, margemX, y);
-
-        doc.setFont("helvetica", "normal");
-        doc.setFontSize(9);
-        doc.setTextColor(130, 130, 130);
-        doc.text(`Cód. ${item.codigo}  •  Qtd: ${quantidade}`, margemX, y + 4.4);
-
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(10.5);
+    gruposPorMarca.forEach((grupoMarca) => {
+      if (maisDeUmaMarca) {
+        novaPaginaSeNecessario(12);
+        doc.setFont("helvetica", "bolditalic");
+        doc.setFontSize(14.5);
         doc.setTextColor(92, 31, 84);
-        doc.text(exportarFormatarPrecoSemPrefixo(subtotal).replace(/^/, "R$ "), margemX + larguraUtil, y, { align: "right" });
+        doc.text(grupoMarca.marca.toUpperCase(), margemX, y);
+        y += 7.5;
+      }
 
-        y += 9.5;
+      grupoMarca.colecoes.forEach((grupo) => {
+        novaPaginaSeNecessario(14);
+
+        doc.setFont("helvetica", "bolditalic");
+        doc.setFontSize(12);
+        doc.setTextColor(173, 20, 87);
+        doc.text(grupo.colecao.toUpperCase(), margemX, y);
+        y += 2.5;
+
+        doc.setDrawColor(230, 220, 228);
+        doc.setLineWidth(0.3);
+        doc.line(margemX, y, margemX + larguraUtil, y);
+        y += 6.5;
+
+        grupo.itens.forEach((item) => {
+          novaPaginaSeNecessario(9);
+
+          const quantidade = carrinho.get(item.codigo)?.quantidade || 0;
+          const subtotal = quantidade * Number(item.preco_unitario);
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(10);
+          doc.setTextColor(40, 40, 40);
+          const descricaoLinha = doc.splitTextToSize(item.descricao, larguraUtil * 0.56)[0];
+          doc.text(descricaoLinha, margemX, y);
+
+          doc.setFont("helvetica", "normal");
+          doc.setFontSize(9);
+          doc.setTextColor(130, 130, 130);
+          doc.text(`Cód. ${item.codigo}  •  Qtd: ${quantidade}`, margemX, y + 4.4);
+
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(10.5);
+          doc.setTextColor(92, 31, 84);
+          doc.text(exportarFormatarPrecoSemPrefixo(subtotal).replace(/^/, "R$ "), margemX + larguraUtil, y, { align: "right" });
+
+          y += 9.5;
+        });
+
+        y += 3.5;
       });
-
-      y += 3.5;
     });
 
     novaPaginaSeNecessario(16);

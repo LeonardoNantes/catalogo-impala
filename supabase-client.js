@@ -9,8 +9,11 @@
 // Monta o link público da foto a partir do código do produto.
 // Padrão confirmado no bucket do Leonardo:
 // {url}/storage/v1/object/public/{bucket}/{codigo}.jpg
-function montarUrlImagem(codigo) {
-  const { url, bucketImagens } = CONFIG.supabase;
+// "bucketImagens" agora é por marca (ver CONFIG.supabase.marcas) — a Risqué
+// não tem bucket próprio porque toda imagem dela já vem preenchida direto
+// na tabela (imagem_url), então essa função nem chega a ser chamada pra ela.
+function montarUrlImagem(codigo, bucketImagens) {
+  const { url } = CONFIG.supabase;
   return `${url}/storage/v1/object/public/${bucketImagens}/${codigo}.jpg`;
 }
 
@@ -113,39 +116,53 @@ async function buscarStatusVendedor(vendedorId) {
 }
 
 // "area" é a área de preço do vendedor logado (vem de buscarStatusVendedor).
+// Busca EM PARALELO na tabela de cada marca (CONFIG.supabase.marcas) e junta
+// tudo numa lista só, marcando cada produto com o nome da marca (campo
+// "marca") — é esse campo que alimenta a aba de cima (Impala/Risqué).
 async function buscarProdutos(area) {
-  const { url, anonKey, tabela } = CONFIG.supabase;
+  const { url, anonKey, marcas } = CONFIG.supabase;
 
   const semSupabaseConfigurado = !url || !anonKey;
   if (semSupabaseConfigurado) {
-    console.info("[Impala] Supabase não configurado ainda — usando produtos de exemplo.");
+    console.info("[Esmaltes] Supabase não configurado ainda — usando produtos de exemplo.");
     return MOCK_PRODUCTS;
   }
 
-  try {
-    const client = window.supabase.createClient(url, anonKey);
-    const { data, error } = await client
-      .from(tabela)
-      .select("*")
-      .eq("ativo", true)
-      .eq("area", area || "SC")
-      .order("colecao", { ascending: true })
-      .order("descricao", { ascending: true });
+  const client = window.supabase.createClient(url, anonKey);
 
-    if (error) throw error;
-    if (!data || data.length === 0) {
-      console.warn("[Impala] Supabase conectou mas não retornou produtos — usando exemplo.");
-      return MOCK_PRODUCTS;
-    }
+  const resultadosPorMarca = await Promise.all(
+    marcas.map(async ({ nome, tabela, bucketImagens }) => {
+      try {
+        const { data, error } = await client
+          .from(tabela)
+          .select("*")
+          .eq("ativo", true)
+          .eq("area", area || "SC")
+          .order("colecao", { ascending: true })
+          .order("descricao", { ascending: true });
 
-    // Liga cada produto à sua foto no bucket pelo código (1 código = 1 imagem),
-    // a menos que a linha já tenha um imagem_url específico preenchido na tabela.
-    return data.map((produto) => ({
-      ...produto,
-      imagem_url: produto.imagem_url || montarUrlImagem(produto.codigo),
-    }));
-  } catch (erro) {
-    console.error("[Impala] Erro ao buscar produtos no Supabase:", erro);
+        if (error) throw error;
+        if (!data) return [];
+
+        // Liga cada produto à sua foto no bucket pelo código (1 código = 1
+        // imagem), a menos que a linha já tenha um imagem_url específico
+        // preenchido na tabela (caso da Risqué, onde toda imagem já vem assim).
+        return data.map((produto) => ({
+          ...produto,
+          marca: nome,
+          imagem_url: produto.imagem_url || (bucketImagens ? montarUrlImagem(produto.codigo, bucketImagens) : ""),
+        }));
+      } catch (erro) {
+        console.error(`[Esmaltes] Erro ao buscar produtos da marca ${nome} no Supabase:`, erro);
+        return [];
+      }
+    })
+  );
+
+  const produtos = resultadosPorMarca.flat();
+  if (produtos.length === 0) {
+    console.warn("[Esmaltes] Supabase conectou mas não retornou produtos — usando exemplo.");
     return MOCK_PRODUCTS;
   }
+  return produtos;
 }

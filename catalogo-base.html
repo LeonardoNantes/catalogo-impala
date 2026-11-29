@@ -10,13 +10,13 @@
        função serverless api/catalogo.js antes de responder a rota "/".
        Imagem e descrição são fixas, iguais em todos os links. -->
   <meta property="og:title" content="__OG_TITLE__" />
-  <meta property="og:description" content="Facilite suas compras com o Catálogo Impala!" />
+  <meta property="og:description" content="Facilite suas compras com o Catálogo Esmaltes!" />
   <meta property="og:image" content="https://catalogo-impala.vercel.app/assets/og-capa-impala.jpg" />
   <meta property="og:url" content="https://catalogo-impala.vercel.app/" />
   <meta property="og:type" content="website" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="__OG_TITLE__" />
-  <meta name="twitter:description" content="Facilite suas compras com o Catálogo Impala!" />
+  <meta name="twitter:description" content="Facilite suas compras com o Catálogo Esmaltes!" />
   <meta name="twitter:image" content="https://catalogo-impala.vercel.app/assets/og-capa-impala.jpg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,8 +31,8 @@
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/png" sizes="192x192" href="/icone-192.png" />
   <link rel="apple-touch-icon" href="/icone-180.png" />
-  <meta name="apple-mobile-web-app-title" content="Impala" />
-  <meta name="application-name" content="Impala" />
+  <meta name="apple-mobile-web-app-title" content="Esmaltes" />
+  <meta name="application-name" content="Esmaltes" />
   <meta name="theme-color" content="#1a1a2e" />
 </head>
 <body>
@@ -90,7 +90,7 @@
         <svg class="anel-segurar" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" /></svg>
         </div>
         <div class="header-texto">
-          <h1 id="nome-catalogo">Loja Impala</h1>
+          <h1 id="nome-catalogo">Catálogo Esmaltes</h1>
           <p id="vendedor-nome">Carregando...</p>
           <p id="vendedor-slogan" class="vendedor-slogan"></p>
         </div>
@@ -118,7 +118,13 @@
         </div>
       </header>
 
-      <!-- Abas das coleções (mesma ordem da planilha, igual já era nos cards)
+      <!-- Aba de MARCA (Impala / Risqué) — faixa nova, igual ao padrão já
+           usado no Havaianas (segmento) e no Ofertas da Semana/Material
+           Escolar (categoria). Escolhida a marca, a faixa de baixo mostra as
+           coleções SÓ dela. -->
+      <nav id="abas-marca" class="abas-linha-marca" aria-label="Marcas"></nav>
+
+      <!-- Abas das coleções da marca selecionada (ordem alfabética)
            + ícone de ordenar por preço (fixo na ponta) -->
       <div class="abas-linha">
         <nav id="categoria-tabs" class="categoria-tabs" aria-label="Coleções"></nav>

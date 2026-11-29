@@ -8,18 +8,29 @@
 // "quantidade" aqui é número de UNIDADES (não caixas) — cada clique no +/-
 // soma ou tira a "fração" daquele produto (produto.fracao), igual sempre
 // funcionou no Impala. O preço usado nas contas é sempre o preco_unitario.
+// O carrinho é ÚNICO pras duas marcas — trocar a aba de marca NUNCA mexe
+// nele (decisão do Leonardo, 29/11/2026).
 const carrinho = new Map();
 let TODOS_PRODUTOS = [];
-let PRODUTOS_POR_COLECAO = new Map(); // colecao -> [produtos] (na ordem da planilha)
 let VENDEDOR_ATUAL = null; // { nome, whatsapp, foto_url, area, ... } do vendedor resolvido nesse acesso
 let SLUG_VENDEDOR_ATUAL = null; // slug usado pra separar o carrinho guardado no celular por vendedor
 
-// ---------- Estado da tela do catálogo (abas) ----------
+// ---------- Estado da tela do catálogo (aba de MARCA + aba de coleção) ----------
+// O catálogo ganhou uma 2ª marca (Risqué, além da Impala — e no futuro
+// Colorama), então agora tem DUAS faixas de abas no topo, igual já existe no
+// Havaianas (segmento + coleção): a de cima escolhe a MARCA, a de baixo
+// escolhe a COLEÇÃO daquela marca. Ordem fixa das marcas (decisão do
+// Leonardo) — não é a ordem que vem do banco.
+const MARCA_ORDEM = ["Impala", "Risqué"];
+let PRODUTOS_POR_MARCA = new Map(); // marca -> [produtos]
+let MARCA_ATUAL = null;
+
 // Antes eram 2 telas (cards de coleção → grade da coleção); agora é uma tela
-// só, com uma aba por coleção no topo — igual ao Nadir. As abas ficam na
-// MESMA ORDEM que os cards de coleção já ficavam (ordem da planilha),
-// decisão do Leonardo — diferente do Nadir, que usa ordem alfabética.
-let COLECOES = []; // nomes das coleções, na ordem da planilha
+// só, com uma aba por coleção no topo — igual ao Nadir. Dentro de cada
+// marca, as abas de coleção ficam em ordem alfabética (decisão do Leonardo,
+// 29/11/2026 — não tem dado de venda pra ordenar por popularidade ainda).
+let PRODUTOS_POR_COLECAO = new Map(); // colecao -> [produtos] (da marca atual)
+let COLECOES = []; // nomes das coleções da marca atual, em ordem alfabética
 let ABA_ATIVA = null; // coleção da aba aberta
 let BUSCA = ""; // texto da busca já normalizado ("" = sem busca)
 let ORDENACAO = "padrao"; // "padrao" (ordem da planilha) | "menor" | "maior" preço
@@ -69,21 +80,56 @@ function preencherCabecalhoVendedor(vendedor) {
   }
 }
 
-// ---------- Tela do catálogo: abas de coleção ----------
-function agruparPorColecao(produtos) {
+// ---------- Tela do catálogo: abas de MARCA ----------
+function agruparPor(produtos, chave) {
   const mapa = new Map();
   produtos.forEach((p) => {
-    if (!mapa.has(p.colecao)) mapa.set(p.colecao, []);
-    mapa.get(p.colecao).push(p);
+    if (!mapa.has(p[chave])) mapa.set(p[chave], []);
+    mapa.get(p[chave]).push(p);
   });
   return mapa;
 }
 
-// Uma aba por coleção, na mesma ordem em que os produtos chegam da planilha
-// (só coleções que têm produto ativo aparecem, porque a lista vem dos
-// próprios produtos carregados). Os produtos DENTRO de cada aba continuam
-// na ordem da planilha (coluna "ordem") — essa é a ordem "Padrão" do botão
-// de ordenar.
+// Uma aba por marca (Impala/Risqué), só as que têm produto ativo nesse
+// vendedor, sempre na ordem fixa de MARCA_ORDEM.
+function renderAbasMarca() {
+  const nav = document.getElementById("abas-marca");
+  nav.innerHTML = "";
+  MARCA_ORDEM.forEach((marca) => {
+    if (!PRODUTOS_POR_MARCA.has(marca)) return;
+    const aba = document.createElement("button");
+    aba.type = "button";
+    aba.className = "aba-marca" + (marca === MARCA_ATUAL ? " ativa" : "");
+    aba.textContent = marca;
+    aba.addEventListener("click", () => selecionarMarca(marca));
+    nav.appendChild(aba);
+  });
+  centralizarAbaAtiva(nav);
+}
+
+function selecionarMarca(marca) {
+  if (document.getElementById("barra-busca").classList.contains("aberta")) fecharBusca(false);
+  MARCA_ATUAL = marca;
+  PRODUTOS_POR_COLECAO = agruparPorColecao(PRODUTOS_POR_MARCA.get(marca) || []);
+  COLECOES = [...PRODUTOS_POR_COLECAO.keys()];
+  ABA_ATIVA = COLECOES[0] || null;
+  ORDENACAO = "padrao";
+  atualizarMenuOrdenar();
+  renderAbasMarca();
+  renderizarAbas();
+  renderizarLista();
+  window.scrollTo(0, 0);
+}
+
+// ---------- Tela do catálogo: abas de coleção (da marca selecionada) ----------
+function agruparPorColecao(produtos) {
+  return agruparPor(produtos, "colecao");
+}
+
+// Uma aba por coleção, em ordem alfabética (ver comentário de COLECOES lá em
+// cima). Os produtos DENTRO de cada aba continuam na ordem que vieram do
+// banco (coluna "ordem" da planilha) — essa é a ordem "Padrão" do botão de
+// ordenar.
 function renderizarAbas() {
   const nav = document.getElementById("categoria-tabs");
   nav.innerHTML = "";
@@ -99,9 +145,10 @@ function renderizarAbas() {
 }
 
 // A aba escolhida desliza sempre pro meio da barra, pra dar pra ver as
-// abas de trás e as da frente conforme o cliente vai tocando.
+// abas de trás e as da frente conforme o cliente vai tocando. Serve tanto
+// pra faixa de marca quanto pra de coleção (seletor genérico ".ativa").
 function centralizarAbaAtiva(nav) {
-  const ativa = nav.querySelector(".categoria-tab.ativa");
+  const ativa = nav.querySelector(".ativa");
   if (!ativa) return;
   const alvo = ativa.offsetLeft - (nav.clientWidth - ativa.clientWidth) / 2;
   nav.scrollTo({ left: Math.max(0, alvo), behavior: "smooth" });
@@ -146,6 +193,7 @@ function fecharBusca(redesenhar = true) {
   document.getElementById("btn-busca").classList.remove("ativo");
   document.getElementById("campo-busca").value = "";
   document.getElementById("categoria-tabs").classList.remove("em-busca");
+  document.getElementById("abas-marca").classList.remove("em-busca");
   BUSCA = "";
   if (redesenhar) renderizarLista();
 }
@@ -173,7 +221,7 @@ function renderizarLista() {
   const resumo = document.getElementById("busca-resumo");
   if (BUSCA) {
     resumo.hidden = false;
-    resumo.textContent = `${produtos.length} ${produtos.length === 1 ? "produto encontrado" : "produtos encontrados"} em todas as coleções`;
+    resumo.textContent = `${produtos.length} ${produtos.length === 1 ? "produto encontrado" : "produtos encontrados"} em todas as marcas e coleções`;
   } else {
     resumo.hidden = true;
   }
@@ -206,6 +254,7 @@ function configurarTelaCatalogo() {
   document.getElementById("campo-busca").addEventListener("input", (e) => {
     BUSCA = normalizarBusca(e.target.value);
     document.getElementById("categoria-tabs").classList.toggle("em-busca", !!BUSCA);
+    document.getElementById("abas-marca").classList.toggle("em-busca", !!BUSCA);
     renderizarLista();
     window.scrollTo(0, 0);
   });
@@ -504,11 +553,45 @@ function voltarDoCarrinho() {
   window.scrollTo(0, POSICAO_ROLAGEM);
 }
 
+// Agrupa os itens do carrinho por MARCA e, dentro de cada marca, por
+// coleção — mesma estrutura usada no texto do WhatsApp e no "PDF do
+// pedido" (exportar-carrinho.js), pra ficar igual nos dois.
+function agruparCarrinhoPorMarcaEColecao() {
+  const porMarca = new Map(); // marca -> Map(colecao -> itens[{produto,quantidade}])
+  carrinho.forEach((item) => {
+    const marca = item.produto.marca || "Impala";
+    if (!porMarca.has(marca)) porMarca.set(marca, new Map());
+    const porColecao = porMarca.get(marca);
+    if (!porColecao.has(item.produto.colecao)) porColecao.set(item.produto.colecao, []);
+    porColecao.get(item.produto.colecao).push(item);
+  });
+
+  const marcasOrdenadas = [...porMarca.keys()].sort((a, b) => {
+    const posA = MARCA_ORDEM.indexOf(a);
+    const posB = MARCA_ORDEM.indexOf(b);
+    if (posA === -1 && posB === -1) return a.localeCompare(b, "pt-BR");
+    if (posA === -1) return 1;
+    if (posB === -1) return -1;
+    return posA - posB;
+  });
+
+  return marcasOrdenadas.map((marca) => {
+    const porColecao = porMarca.get(marca);
+    const colecoesOrdenadas = [...porColecao.keys()].sort((a, b) => a.localeCompare(b, "pt-BR"));
+    return {
+      marca,
+      colecoes: colecoesOrdenadas.map((colecao) => ({ colecao, itens: porColecao.get(colecao) })),
+    };
+  });
+}
+
 // ---------- Envio do pedido pelo WhatsApp ----------
-// Formato definido pelo Leonardo:
-// 📋 Pedido Loja Impala
+// Formato definido pelo Leonardo (atualizado em 29/11/2026 pra agrupar por
+// marca também, agora que o catálogo tem Impala + Risqué):
+// 📋 Pedido Catálogo Esmaltes
 // Loja: [nome da loja]
 //
+// IMPALA
 // • NOME DA COLEÇÃO
 // Cód: XXXXXX | Qtd: N | R$XX.XX
 //
@@ -517,20 +600,21 @@ function montarTextoPedido() {
   const nomeLoja = document.getElementById("input-loja").value.trim();
   const linhas = [`📋 Pedido ${CONFIG.nomeCatalogo}`, `Loja: ${nomeLoja || "Não informada"}`, ""];
 
-  const porColecao = new Map();
-  carrinho.forEach(({ produto, quantidade }) => {
-    if (!porColecao.has(produto.colecao)) porColecao.set(produto.colecao, []);
-    porColecao.get(produto.colecao).push({ produto, quantidade });
-  });
+  const gruposPorMarca = agruparCarrinhoPorMarcaEColecao();
+  const maisDeUmaMarca = gruposPorMarca.length > 1;
 
-  for (const [colecao, itens] of porColecao) {
-    linhas.push(`• ${colecao}`);
-    itens.forEach(({ produto, quantidade }) => {
-      const subtotal = quantidade * Number(produto.preco_unitario);
-      linhas.push(`Cód: ${produto.codigo} | Qtd: ${quantidade} | ${formatarPreco(subtotal)}`);
+  gruposPorMarca.forEach((grupoMarca) => {
+    if (maisDeUmaMarca) linhas.push(grupoMarca.marca.toUpperCase());
+
+    grupoMarca.colecoes.forEach(({ colecao, itens }) => {
+      linhas.push(`• ${colecao}`);
+      itens.forEach(({ produto, quantidade }) => {
+        const subtotal = quantidade * Number(produto.preco_unitario);
+        linhas.push(`Cód: ${produto.codigo} | Qtd: ${quantidade} | ${formatarPreco(subtotal)}`);
+      });
+      linhas.push("");
     });
-    linhas.push("");
-  }
+  });
 
   linhas.push(`TOTAL DO PEDIDO: ${formatarPreco(calcularTotalCarrinho())}`);
   return linhas.join("\n");
@@ -611,19 +695,18 @@ async function iniciar() {
   statusMsg.innerHTML = `<span class="spinner"></span> Carregando coleções...`;
 
   TODOS_PRODUTOS = await buscarProdutos(statusVendedor.area);
-  PRODUTOS_POR_COLECAO = agruparPorColecao(TODOS_PRODUTOS);
-  // Ordem das abas = mesma ordem em que as coleções aparecem nos produtos
-  // carregados (ordem da planilha) — igual já era nos cards de coleção.
-  COLECOES = [...PRODUTOS_POR_COLECAO.keys()];
-  ABA_ATIVA = COLECOES[0] || null;
+  PRODUTOS_POR_MARCA = agruparPor(TODOS_PRODUTOS, "marca");
 
-  // Recupera o carrinho guardado no celular pra ESSE vendedor (se tiver).
+  // Recupera o carrinho guardado no celular pra ESSE vendedor (se tiver) —
+  // ANTES de escolher a marca inicial, porque selecionarMarca já desenha a
+  // lista e os cards precisam saber o que já está no carrinho.
   restaurarCarrinhoDoCelular();
   atualizarBarraCarrinho();
 
   statusMsg.hidden = true;
   configurarTelaCatalogo();
-  renderizarLista();
+  const primeiraMarca = MARCA_ORDEM.find((m) => PRODUTOS_POR_MARCA.has(m));
+  if (primeiraMarca) selecionarMarca(primeiraMarca);
 
   document.getElementById("btn-voltar-carrinho").addEventListener("click", voltarDoCarrinho);
   document.getElementById("btn-enviar-pedido").addEventListener("click", enviarPedidoWhatsapp);
@@ -650,6 +733,7 @@ async function iniciar() {
   mostrarTela("tela-inicial");
   // As abas são desenhadas depois que a tela aparece, pra conseguir medir a
   // largura delas e centralizar a aba ativa.
+  renderAbasMarca();
   renderizarAbas();
 
   // Se o cliente voltou pra página depois de já ter enviado um pedido (ex:
