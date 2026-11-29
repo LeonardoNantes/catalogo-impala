@@ -62,7 +62,6 @@ function mostrarTela(idTela, direcao = "frente") {
 // ---------- Cabeçalho: parte que é igual pra todo mundo (marca) ----------
 function iniciarCabecalhoMarca() {
   document.getElementById("nome-catalogo").textContent = CONFIG.nomeCatalogo;
-  document.getElementById("vendedor-slogan").textContent = CONFIG.vendedorPadrao.slogan;
   document.getElementById("vendedor-foto").src = CONFIG.vendedorPadrao.foto;
   document.documentElement.style.setProperty("--cor-primaria", CONFIG.corPrimaria);
   document.documentElement.style.setProperty("--cor-destaque", CONFIG.corDestaque);

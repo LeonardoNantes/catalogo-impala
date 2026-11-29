@@ -154,7 +154,7 @@ body {
   padding: 14px 10px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   position: relative;
   overflow: hidden;
 }
@@ -186,11 +186,14 @@ body {
 
 /* O nome ocupa o espaço livre entre a foto e os ícones; se não couber
    (nome de vendedor muito comprido, celular estreito), corta com "..." em
-   vez de empurrar os ícones pra fora da tela */
+   vez de empurrar os ícones pra fora da tela. Alinhado à esquerda, coladinho
+   da foto, e fonte reta (sem itálico) — mesmo padrão do Material Escolar e
+   do Ofertas da Semana (decisão do Leonardo, 29/11/2026, pra ficar
+   consistente entre os catálogos). */
 .header-texto {
   flex: 1;
   min-width: 0;
-  text-align: center;
+  text-align: left;
   position: relative;
   z-index: 1;
   overflow: hidden;
@@ -205,22 +208,17 @@ body {
 
 .header-texto h1 {
   margin: 0;
-  font-family: "Playfair Display", Georgia, serif;
-  font-size: 1.45rem;
-  font-weight: 700;
-  font-style: italic;
-  letter-spacing: 0.2px;
+  font-family: "Inter", sans-serif;
+  font-size: 0.8125rem; /* 13px — menor pro "Catálogo Esmaltes" (mais longo
+    que "Impala") caber inteiro sem cortar, mesmo em celulares mais estreitos */
+  font-weight: 800;
+  letter-spacing: -0.1px;
 }
 
 .header-texto p {
-  margin: 1px 0 0;
+  margin: 2px 0 0;
   font-size: 0.85rem;
   opacity: 0.85;
-}
-
-.vendedor-slogan {
-  font-style: italic;
-  opacity: 0.75 !important;
 }
 
 .app-header::before {
@@ -286,13 +284,17 @@ body {
 }
 
 /* ---------- Aba de MARCA (Impala / Risqué) — faixa de cima, nova ---------- */
+/* Fundo no mesmo tom do cabeçalho (--cor-primaria), igual ao padrão do
+   Material Escolar e do Ofertas da Semana — header + 1ª faixa de abas
+   formam um bloco só da cor da marca, pra destacar mais essa aba (pedido do
+   Leonardo, 29/11/2026). */
 .abas-linha-marca {
   display: flex;
   gap: 6px;
-  padding: 10px 14px 2px;
+  padding: 10px 14px;
   overflow-x: auto;
   scrollbar-width: none;
-  background: var(--cor-branco);
+  background: var(--cor-primaria);
 }
 
 .abas-linha-marca::-webkit-scrollbar { display: none; }
@@ -305,9 +307,9 @@ body {
   font-size: 12.5px;
   font-weight: 800;
   letter-spacing: 0.02em;
-  border: 1.5px solid var(--cor-dourada);
-  background: var(--cor-branco);
-  color: var(--cor-primaria);
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  background: transparent;
+  color: var(--cor-branco);
   white-space: nowrap;
   cursor: pointer;
 }
