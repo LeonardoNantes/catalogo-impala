@@ -325,10 +325,13 @@ function criarCardProduto(produto) {
       <p class="produto-codigos">Código: ${produto.codigo}${produto.codigo_barras ? ` | Cod.Barra: ${produto.codigo_barras}` : ""}</p>
       <div class="produto-preco-qtd">
         ${precoOculto() ? "" : `<span class="produto-preco">${formatarPreco(Number(produto.preco_unitario))} cada</span>`}
+        <div class="produto-acao-direita">
+        <button type="button" class="produto-compartilhar" aria-label="Compartilhar este produto" title="Compartilhar">${ICONE_COMPARTILHAR}</button>
         <div class="qtd-seletor">
           <button class="qtd-btn qtd-menos" aria-label="Diminuir quantidade">−</button>
           <span class="qtd-valor">${quantidadeAtual}</span>
           <button class="qtd-btn qtd-mais" aria-label="Aumentar quantidade">+</button>
+        </div>
         </div>
       </div>
     </div>
@@ -348,6 +351,7 @@ function criarCardProduto(produto) {
     sincronizarDestaque();
   });
   card.querySelector(".produto-imagem-wrap").addEventListener("click", () => abrirFotoAmpliada(produto.imagem_url));
+  card.querySelector(".produto-compartilhar").addEventListener("click", () => compartilharProduto(produto));
 
   return card;
 }
@@ -683,6 +687,111 @@ function configurarBotaoNaoEncontrado() {
   btn.href = `https://wa.me/${PLATAFORMA.whatsapp}?text=${texto}`;
 }
 
+// ---------- Compartilhar um produto (ideia do Leonardo, 18/12/2026) ----------
+// Mesmo botão do Ofertas da Semana e do Material Escolar. Cada produto tem
+// um botão de compartilhar que manda uma mensagem pronta com o link do
+// MESMO vendedor, só que apontando pro produto: ...?v=<vendedor>&item=<código>.
+// Quem abre esse link cai no catálogo normal do vendedor, já na marca e na
+// coleção do produto, com ele destacado. A prévia do link no WhatsApp (foto,
+// nome e preço) é montada em api/catalogo.js. O código Martins não se repete
+// entre Impala e Risqué (conferido no banco), então só o código basta.
+// Vendedor que usa domínio antigo: o link sai no mesmo domínio, com o ?v=
+// dele (o ?v= sempre vale mais que o domínio). Com o preço oculto, a
+// mensagem e o link vão sem preço (o link ganha o "&zero").
+const ICONE_COMPARTILHAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>';
+
+function pegarItemDaUrl() {
+  const item = new URLSearchParams(window.location.search).get("item");
+  return item ? String(item).trim() : null;
+}
+
+function linkDoItem(codigo) {
+  const base = window.location.origin + window.location.pathname;
+  return `${base}?v=${encodeURIComponent(SLUG_VENDEDOR_ATUAL)}&item=${encodeURIComponent(codigo)}${precoOculto() ? "&zero" : ""}`;
+}
+
+// Formato aprovado pelo Leonardo (18/12/2026), igual em todos os catálogos.
+// No WhatsApp, *texto* sai em negrito, _texto_ em itálico e "> " no começo
+// da linha vira a barra lateral de citação (só na linha do nome).
+function textoCompartilharProduto(produto) {
+  const linhas = [`> *${produto.descricao}*${produto.codigo_barras ? ` _${produto.codigo_barras}_` : ""}`];
+  if (!precoOculto()) linhas.push(`➡️ *_Por apenas: R$${Number(produto.preco_unitario).toFixed(2).replace(".", ",")}_* 💥`);
+  linhas.push(""); // linha em branco antes do link
+  linhas.push(`🛒 _Veja no catálogo:_ ${linkDoItem(produto.codigo)}`);
+  return linhas.join("\n");
+}
+
+async function copiarTexto(texto) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(texto);
+      return true;
+    }
+  } catch (erro) { /* tenta o jeito antigo abaixo */ }
+  try {
+    const campo = document.createElement("textarea");
+    campo.value = texto;
+    campo.setAttribute("readonly", "");
+    campo.style.position = "fixed";
+    campo.style.opacity = "0";
+    document.body.appendChild(campo);
+    campo.select();
+    const ok = document.execCommand("copy");
+    campo.remove();
+    return ok;
+  } catch (erro) {
+    return false;
+  }
+}
+
+async function compartilharProduto(produto) {
+  const texto = textoCompartilharProduto(produto);
+
+  // No celular abre a tela de compartilhar do próprio aparelho (escolhe
+  // WhatsApp e o contato/grupo). No computador só copia o texto.
+  const ehCelular = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  if (ehCelular && navigator.share) {
+    try {
+      await navigator.share({ text: texto });
+      return;
+    } catch (erro) {
+      if (erro && erro.name === "AbortError") return; // desistiu de compartilhar
+      // Outro erro: cai pra copiar o texto abaixo
+    }
+  }
+  const copiou = await copiarTexto(texto);
+  mostrarAvisoVendedor(
+    copiou ? "Produto copiado! Agora é só colar no WhatsApp." : "Seu link: " + linkDoItem(produto.codigo),
+    copiou ? 2600 : 8000
+  );
+}
+
+// Abriu um link de produto (?item=): devolve o produto (ou null se ele não
+// estiver mais no catálogo dessa área / estiver oculto).
+function acharProdutoCompartilhado() {
+  const codigo = pegarItemDaUrl();
+  if (!codigo) return null;
+  return TODOS_PRODUTOS.find((p) => String(p.codigo) === codigo && PRODUTOS_POR_MARCA.has(p.marca)) || null;
+}
+
+// Depois que a tela já apareceu: rola até o produto e destaca por uns
+// segundos. Se o produto saiu do catálogo (ou está oculto), só avisa.
+function mostrarProdutoCompartilhado(produto) {
+  if (!pegarItemDaUrl()) return;
+  if (!produto) {
+    mostrarAvisoVendedor("Esse produto não está mais no catálogo. Veja os outros!", 4500);
+    return;
+  }
+  const card = Array.from(document.querySelectorAll("#grade-produtos .produto-card"))
+    .find((el) => el.dataset.codigo === String(produto.codigo));
+  if (!card) return;
+  setTimeout(() => {
+    card.scrollIntoView({ behavior: "smooth", block: "center" });
+    card.classList.add("produto-destaque");
+    setTimeout(() => card.classList.remove("produto-destaque"), 4000);
+  }, 300);
+}
+
 // ---------- Boot ----------
 async function iniciar() {
   iniciarCabecalhoMarca();
@@ -738,8 +847,17 @@ async function iniciar() {
 
   statusMsg.hidden = true;
   configurarTelaCatalogo();
-  const primeiraMarca = MARCA_ORDEM.find((m) => PRODUTOS_POR_MARCA.has(m));
-  if (primeiraMarca) selecionarMarca(primeiraMarca);
+  // Link de um produto compartilhado (?item=): abre já na marca e na
+  // coleção dele. Senão, abre na primeira marca, como sempre.
+  const produtoCompartilhado = acharProdutoCompartilhado();
+  if (produtoCompartilhado) {
+    selecionarMarca(produtoCompartilhado.marca);
+    ABA_ATIVA = produtoCompartilhado.colecao;
+    renderizarLista();
+  } else {
+    const primeiraMarca = MARCA_ORDEM.find((m) => PRODUTOS_POR_MARCA.has(m));
+    if (primeiraMarca) selecionarMarca(primeiraMarca);
+  }
 
   document.getElementById("btn-voltar-carrinho").addEventListener("click", voltarDoCarrinho);
   document.getElementById("btn-enviar-pedido").addEventListener("click", enviarPedidoWhatsapp);
@@ -768,6 +886,7 @@ async function iniciar() {
   // largura delas e centralizar a aba ativa.
   renderAbasMarca();
   renderizarAbas();
+  mostrarProdutoCompartilhado(produtoCompartilhado);
 
   // Se o cliente voltou pra página depois de já ter enviado um pedido (ex:
   // abriu o link de novo direto do WhatsApp), pergunta se já enviou.
@@ -1178,7 +1297,13 @@ function mostrarAvisoVendedor(texto, ms = 2600) {
 // O link copiado é o MESMO link que o cliente usa (o link normal do
 // vendedor, com o ?v= dele) — não existe link especial de vendedor.
 function linkDoVendedor() {
-  return window.location.href.split("#")[0];
+  // Se o vendedor abriu um link de produto (?item=), o link dele não leva
+  // esse produto junto — volta a ser o link normal do catálogo.
+  const url = new URL(window.location.href.split("#")[0]);
+  if (!url.searchParams.has("item")) return url.href;
+  url.searchParams.delete("item");
+  // URLSearchParams escreve "zero=" no lugar de "zero": devolve como era.
+  return url.href.replace(/([?&])zero=(?=&|$)/, "$1zero");
 }
 
 async function copiarLinkDoVendedor() {
