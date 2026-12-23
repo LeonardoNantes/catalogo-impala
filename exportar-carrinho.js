@@ -811,7 +811,7 @@ function exportarPdfPedidoTexto() {
           doc.setFont("helvetica", "normal");
           doc.setFontSize(9);
           doc.setTextColor(130, 130, 130);
-          doc.text(`Cód. ${item.codigo}  •  Qtd: ${quantidade}`, margemX, y + 4.4);
+          doc.text(`Cód. ${item.codigo}${item.codigo_barras ? `  •  Barras ${item.codigo_barras}` : ""}  •  Qtd: ${quantidade}`, margemX, y + 4.4);
 
           if (!precoOculto()) {
             doc.setFont("helvetica", "bold");
