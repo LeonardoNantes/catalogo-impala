@@ -30,7 +30,7 @@ const SUPABASE_URL = "https://eubbzefshftafjjcirna.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_GZ-duizLJSQSVcdYejzWGQ_wdNUu8vA";
 
 const OG_DESC_PADRAO = "Facilite suas compras com o Catálogo Esmaltes!";
-const OG_IMAGEM_PADRAO = "https://catalogo-impala.vercel.app/assets/og-capa-impala.jpg";
+const OG_IMAGEM_PADRAO = "https://catalogo-impala.vercel.app/assets/esmaltes-0127-link.jpg";
 
 // Mesmas marcas do config.js: tabela e bucket de fotos de cada uma.
 const MARCAS = [
